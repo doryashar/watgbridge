@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"regexp"
 	"time"
 	"unicode"
 
@@ -148,6 +149,10 @@ func TgSendTextById(b *gotgbot.Bot, chatId int64, threadId int64, text string) e
 		MessageThreadId: threadId})
 	return err
 }
+
+// tgBridgeHeaderRe strips the bridge's own emoji sender/forward header
+// ("🧑: Name\n\n", "⏩: Forwarded…\n\n") from text used as quoted content.
+var tgBridgeHeaderRe = regexp.MustCompile(`(?s)^\p{So}: [^\n]*\n\n`)
 
 func TgMessageTextForWhatsApp(msg *gotgbot.Message) string {
 	if msg == nil {
@@ -339,6 +344,14 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 	)
 	formattedText := TgMessageTextForWhatsApp(msgToForward)
 
+	// Text embedded in the WhatsApp reply context so recipients see what was
+	// replied to. Strip the bridge's own emoji sender header — the reply
+	// bubble already names the sender via Participant.
+	quotedText := ""
+	if msgToReplyTo != nil && msgToReplyTo.ForumTopicCreated == nil {
+		quotedText = tgBridgeHeaderRe.ReplaceAllString(TgMessageTextForWhatsApp(msgToReplyTo), "")
+	}
+
 	var entities []gotgbot.ParsedMessageEntity
 	if len(msgToForward.Entities) > 0 {
 		entities = msgToForward.ParseEntities()
@@ -472,7 +485,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.ImageMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.ImageMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.ImageMessage.ContextInfo.MentionedJID = mentions
@@ -542,7 +555,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.VideoMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.VideoMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.VideoMessage.ContextInfo.MentionedJID = mentions
@@ -609,7 +622,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.PtvMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.PtvMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.PtvMessage.ContextInfo.MentionedJID = mentions
@@ -679,7 +692,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.VideoMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.VideoMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.VideoMessage.ContextInfo.MentionedJID = mentions
@@ -750,7 +763,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.AudioMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.AudioMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.AudioMessage.ContextInfo.MentionedJID = mentions
@@ -821,7 +834,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.AudioMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.AudioMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.AudioMessage.ContextInfo.MentionedJID = mentions
@@ -884,7 +897,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.DocumentMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.DocumentMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if len(mentions) > 0 {
 			msgToSend.DocumentMessage.ContextInfo.MentionedJID = mentions
@@ -976,7 +989,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.StickerMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.StickerMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if isEphemeral {
 			msgToSend.StickerMessage.ContextInfo.Expiration = &ephemeralTimer
@@ -1037,7 +1050,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 			},
 		}
 		if isReply {
-			WaSetReplyContext(msgToSend.ContactMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+			WaSetReplyContext(msgToSend.ContactMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 		}
 		if isEphemeral {
 			msgToSend.ContactMessage.ContextInfo.Expiration = &ephemeralTimer
@@ -1072,7 +1085,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 				ContextInfo:                       &waE2E.ContextInfo{},
 			}
 			if isReply {
-				WaSetReplyContext(msgToSend.LiveLocationMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+				WaSetReplyContext(msgToSend.LiveLocationMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 			}
 			if isEphemeral {
 				msgToSend.LiveLocationMessage.ContextInfo.Expiration = &ephemeralTimer
@@ -1086,7 +1099,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 				ContextInfo:                       &waE2E.ContextInfo{},
 			}
 			if isReply {
-				WaSetReplyContext(msgToSend.LocationMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+				WaSetReplyContext(msgToSend.LocationMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 			}
 			if isEphemeral {
 				msgToSend.LocationMessage.ContextInfo.Expiration = &ephemeralTimer
@@ -1144,7 +1157,7 @@ func TgSendToWhatsApp(b *gotgbot.Bot, c *ext.Context,
 				ContextInfo: &waE2E.ContextInfo{},
 			}
 			if isReply {
-				WaSetReplyContext(msgToSend.ExtendedTextMessage.ContextInfo, stanzaId, participant, replyRemoteJID)
+				WaSetReplyContext(msgToSend.ExtendedTextMessage.ContextInfo, stanzaId, participant, replyRemoteJID, quotedText)
 			}
 			if len(mentions) > 0 {
 				msgToSend.ExtendedTextMessage.ContextInfo.MentionedJID = mentions

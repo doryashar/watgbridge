@@ -106,10 +106,23 @@ func WaContextInfoReplyMessageID(contextInfo *waE2E.ContextInfo) string {
 	return ""
 }
 
-func WaSetReplyContext(contextInfo *waE2E.ContextInfo, stanzaID, participant, remoteJID string) {
+// WaSetReplyContext sets the WhatsApp reply context. quotedText embeds the
+// original message's text so recipients see the quoted content even if their
+// client doesn't have the quoted message locally (empty text keeps the legacy
+// empty-quote behaviour).
+func WaSetReplyContext(contextInfo *waE2E.ContextInfo, stanzaID, participant, remoteJID, quotedText string) {
 	contextInfo.StanzaID = proto.String(stanzaID)
 	contextInfo.Participant = proto.String(participant)
-	contextInfo.QuotedMessage = &waE2E.Message{Conversation: proto.String("")}
+	if quotedText != "" {
+		if runes := []rune(quotedText); len(runes) > 300 {
+			quotedText = string(runes[:300]) + "…"
+		}
+		contextInfo.QuotedMessage = &waE2E.Message{
+			ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(quotedText)},
+		}
+	} else {
+		contextInfo.QuotedMessage = &waE2E.Message{Conversation: proto.String("")}
+	}
 	if remoteJID != "" {
 		contextInfo.RemoteJID = proto.String(remoteJID)
 	}
