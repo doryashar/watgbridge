@@ -166,18 +166,22 @@ func resolveThreadId(info waTypes.MessageInfo, cfg *state.Config, tgBot *gotgbot
 	)
 }
 
-// waMeLink returns the phone-number digits of a sender JID (LID-resolved to
-// PN when possible) for wa.me links, or "" when no plain number exists.
-func waMeLink(sender waTypes.JID) string {
+// senderLink returns the private-chat link for a sender: t.me/<username> when
+// the sender's number is mapped in tg_dm_links, else https://wa.me/<num>,
+// else "" (unresolved hidden sender — plain name).
+func senderLink(sender waTypes.JID, cfg *state.Config) string {
 	num := utils.WaNormalizeChatId(sender.ToNonAD())
 	if strings.HasSuffix(num, "@lid") {
-		return "" // unresolved hidden sender — no wa.me link
+		return ""
 	}
 	num = strings.Split(strings.Split(num, "@")[0], ":")[0]
 	if num == "" || strings.ContainsAny(num, "abcdefghijklmnopqrstuvwxyz") {
 		return ""
 	}
-	return num
+	if user, ok := cfg.TGDMLinks[num]; ok && user != "" {
+		return "https://t.me/" + strings.TrimPrefix(user, "@")
+	}
+	return "https://wa.me/" + num
 }
 
 // buildBridgedHeader builds the sender/group/timestamp header that
@@ -185,12 +189,12 @@ func waMeLink(sender waTypes.JID) string {
 func buildBridgedHeader(info waTypes.MessageInfo, cfg *state.Config, isEdited bool) string {
 	var text string
 
-	// "🧑: <b>name</b>" line; linked to a private WhatsApp chat when the
-	// sender resolves to a phone number.
+	// "🧑: <b>name</b>" line; linked to a private chat when the sender
+	// resolves to a linkable identity (tg_dm_links mapping or phone number).
 	senderLine := func() string {
 		name := html.EscapeString(utils.WaGetContactName(info.MessageSource.Sender))
-		if num := waMeLink(info.MessageSource.Sender); num != "" {
-			return fmt.Sprintf("🧑: <a href=\"https://wa.me/%s\"><b>%s</b></a>\n", num, name)
+		if url := senderLink(info.MessageSource.Sender, cfg); url != "" {
+			return fmt.Sprintf("🧑: <a href=\"%s\"><b>%s</b></a>\n", url, name)
 		}
 		return fmt.Sprintf("🧑: <b>%s</b>\n", name)
 	}

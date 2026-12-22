@@ -17,6 +17,10 @@ type Config struct {
 	GoExecutable     string `yaml:"go_executable"`
 	FfmpegExecutable string `yaml:"ffmpeg_executable"`
 	DebugMode        bool   `yaml:"debug_mode"`
+	// TGDMLinks maps WA sender phone numbers (digits, no +) to Telegram
+	// usernames; bridged header names link to t.me/<username> when mapped,
+	// otherwise to the wa.me private-chat link.
+	TGDMLinks map[string]string `yaml:"tg_dm_links"`
 
 	UseGithHubBinaries bool   `yaml:"use_github_binaries"`
 	Architecture       string `yaml:"architecture"`
