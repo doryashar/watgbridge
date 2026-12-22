@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"fmt"
 	"html"
+	"strings"
 	"time"
 
 	"watgbridge/database"
@@ -165,10 +166,34 @@ func resolveThreadId(info waTypes.MessageInfo, cfg *state.Config, tgBot *gotgbot
 	)
 }
 
+// waMeLink returns the phone-number digits of a sender JID (LID-resolved to
+// PN when possible) for wa.me links, or "" when no plain number exists.
+func waMeLink(sender waTypes.JID) string {
+	num := utils.WaNormalizeChatId(sender.ToNonAD())
+	if strings.HasSuffix(num, "@lid") {
+		return "" // unresolved hidden sender — no wa.me link
+	}
+	num = strings.Split(strings.Split(num, "@")[0], ":")[0]
+	if num == "" || strings.ContainsAny(num, "abcdefghijklmnopqrstuvwxyz") {
+		return ""
+	}
+	return num
+}
+
 // buildBridgedHeader builds the sender/group/timestamp header that
 // precedes every bridged message.
 func buildBridgedHeader(info waTypes.MessageInfo, cfg *state.Config, isEdited bool) string {
 	var text string
+
+	// "🧑: <b>name</b>" line; linked to a private WhatsApp chat when the
+	// sender resolves to a phone number.
+	senderLine := func() string {
+		name := html.EscapeString(utils.WaGetContactName(info.MessageSource.Sender))
+		if num := waMeLink(info.MessageSource.Sender); num != "" {
+			return fmt.Sprintf("🧑: <a href=\"https://wa.me/%s\"><b>%s</b></a>\n", num, name)
+		}
+		return fmt.Sprintf("🧑: <b>%s</b>\n", name)
+	}
 
 	if cfg.WhatsApp.SkipChatDetails {
 		if info.IsIncomingBroadcast() {
@@ -176,15 +201,13 @@ func buildBridgedHeader(info waTypes.MessageInfo, cfg *state.Config, isEdited bo
 		} else if info.IsFromMe {
 			text += "🧑: <b>You [other device]</b>\n"
 		} else if info.IsGroup {
-			text += fmt.Sprintf("🧑: <b>%s</b>\n",
-				html.EscapeString(utils.WaGetContactName(info.MessageSource.Sender)))
+			text += senderLine()
 		}
 	} else {
 		if info.IsFromMe {
 			text += "🧑: <b>You [other device]</b>\n"
 		} else {
-			text += fmt.Sprintf("🧑: <b>%s</b>\n",
-				html.EscapeString(utils.WaGetContactName(info.MessageSource.Sender)))
+			text += senderLine()
 		}
 		if info.IsIncomingBroadcast() {
 			text += "👥: <b>(Broadcast)</b>\n"
