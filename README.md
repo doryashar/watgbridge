@@ -26,6 +26,8 @@ This project is in no way affiliated with WhatsApp or Telegram. Using this tool 
 ## Key Features
 
 * **Topic-Based Organization:** Each WhatsApp chat is mapped to a dedicated topic/thread within a single Telegram supergroup.
+* **Topic Icons:** New topics get an icon by chat type: 🗣 private, 👨‍👩‍👧‍👦 group, 📣 status/broadcast/channel. Set `topic_icons: false` to disable. For topics that already exist, adjust the paths at the top of `backfill_topic_icons.py` and run it once.
+* **Start New Chats:** `/chat <number>` opens a topic for any WhatsApp number, without sending anything until you write in it.
 * **Two-Way Message Editing:** Edit messages or update image/video captions on Telegram to mirror them to WhatsApp, and vice versa.
 * **Flexible Client Emulation:** Emulate an Android Phone or Android Business client to bypass WhatsApp's web client restrictions, enabling receipt and decryption of view-once media.
 * **Robust Media Support:** 

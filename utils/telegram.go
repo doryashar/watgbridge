@@ -76,6 +76,15 @@ func TgGetOrMakeThreadFromWa_String(waChatIdString string, tgChatId int64, threa
 		if err != nil {
 			return newForum.MessageThreadId, err
 		}
+		// The icon is cosmetic: messages must be bridged even if it fails.
+		err = tgApplyTopicIconByWaChatId(tgBot, tgChatId, newForum.MessageThreadId, waChatIdString)
+		if err != nil {
+			state.State.Logger.Warn("failed to set the topic icon",
+				zap.String("chat", waChatIdString),
+				zap.Int64("thread_id", newForum.MessageThreadId),
+				zap.Error(err),
+			)
+		}
 		return newForum.MessageThreadId, nil
 	}
 

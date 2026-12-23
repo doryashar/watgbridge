@@ -44,6 +44,10 @@ This document lists all the Telegram commands available in the WhatsApp-Telegram
 - **Description:** Links the current Telegram topic/thread to a private WhatsApp contact JID.
 - **Usage:** `/settargetprivatechat 5511999999999@s.whatsapp.net`
 
+### `/chat <number>`
+- **Description:** Opens a new empty topic linked to a WhatsApp phone number (with country code; spaces, `+` and dashes are ignored). Nothing is sent to the number until you write in the topic: your first message creates the WhatsApp chat. If the number already has a topic, its thread ID is returned instead.
+- **Usage:** `/chat +55 11 99999-9999`
+
 ### `/unlinkthread`
 - **Description:** Unlinks the current Telegram topic/thread from its mapped WhatsApp chat, stopping forwarding.
 - **Usage:** `/unlinkthread`

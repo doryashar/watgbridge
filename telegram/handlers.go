@@ -116,6 +116,10 @@ func AddTelegramHandlers() {
 			"Set the target WhatsApp private chat for current thread",
 		},
 		waTgBridgeCommand{
+			handlers.NewCommand("chat", ChatCommandHandler),
+			"Open an empty topic for a WhatsApp number: /chat <number>",
+		},
+		waTgBridgeCommand{
 			handlers.NewCommand("unlinkthread", UnlinkThreadHandler),
 			"Unlink the current thread from its WhatsApp chat",
 		},
@@ -1090,6 +1094,58 @@ func SetTargetPrivateChatHandler(b *gotgbot.Bot, c *ext.Context) error {
 	return err
 }
 
+// ChatCommandHandler opens a topic bound to a WhatsApp number. It never sends
+// anything to WhatsApp: the chat starts with the first message in the topic.
+func ChatCommandHandler(b *gotgbot.Bot, c *ext.Context) error {
+	if !utils.TgUpdateIsAuthorized(b, c) {
+		return nil
+	}
+
+	usageString := "Usage: <code>" + html.EscapeString("/chat <number>") + "</code> (with country code, at least 7 digits)\n"
+	usageString += "Example: <code>/chat +91 12345 67890</code>"
+
+	// The number may contain spaces, so it can span several arguments.
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, strings.Join(c.Args()[1:], ""))
+	if len(digits) < 7 {
+		_, err := utils.TgReplyTextByContext(b, c, usageString, nil, false)
+		return err
+	}
+
+	var (
+		cfg     = state.State.Config
+		userJID = waTypes.NewJID(digits, waTypes.DefaultUserServer)
+	)
+
+	threadId, threadFound, err := database.ChatThreadGetTgFromWa(userJID.String(), cfg.Telegram.TargetChatID)
+	if err != nil {
+		return utils.TgReplyWithErrorByContext(b, c, "Failed to check database for existing mapping", err)
+	} else if threadFound {
+		_, err = utils.TgReplyTextByContext(b, c,
+			fmt.Sprintf("A topic already exists for this number (thread ID: <code>%d</code>)", threadId), nil, false)
+		return err
+	}
+
+	contactName := utils.WaGetContactName(userJID)
+	if contactName == "" {
+		contactName = digits
+	}
+
+	// This also stores the mapping and sets the private chat icon.
+	threadId, err = utils.TgGetOrMakeThreadFromWa(userJID, cfg.Telegram.TargetChatID, contactName)
+	if err != nil {
+		return utils.TgReplyWithErrorByContext(b, c, "Failed to create a topic for the number", err)
+	}
+
+	return utils.TgSendTextById(b, cfg.Telegram.TargetChatID, threadId, fmt.Sprintf(
+		"This topic is linked to <b>%s</b> (<code>+%s</code>)\n\nMessages written here will be sent to this WhatsApp number. Nothing has been sent yet: your first message creates the chat.",
+		html.EscapeString(contactName), digits))
+}
+
 func GetProfilePictureHandler(b *gotgbot.Bot, c *ext.Context) error {
 	if !utils.TgUpdateIsAuthorized(b, c) {
 		return nil
@@ -1217,7 +1273,7 @@ func SyncTopicNamesHandler(b *gotgbot.Bot, c *ext.Context) error {
 		_, editErr := b.EditForumTopic(c.EffectiveChat.Id, tgThreadId, &gotgbot.EditForumTopicOpts{
 			Name: newName,
 		})
-		if editErr != nil && !tgTopicEditIsNoop(editErr) {
+		if editErr != nil && !utils.TgTopicEditIsNoop(editErr) {
 			failures = append(failures, fmt.Sprintf("%s: %s", newName, editErr.Error()))
 			continue
 		}
@@ -1243,13 +1299,6 @@ func SyncTopicNamesHandler(b *gotgbot.Bot, c *ext.Context) error {
 
 	_, err = utils.TgReplyTextByContext(b, c, report, nil, false)
 	return err
-}
-
-// tgTopicEditIsNoop reports whether Telegram rejected the edit only because
-// the topic already has that name, which is a successful sync.
-func tgTopicEditIsNoop(err error) bool {
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "not modified") || strings.Contains(msg, "topic_not_modified")
 }
 
 func HelpCommandHandler(b *gotgbot.Bot, c *ext.Context) error {

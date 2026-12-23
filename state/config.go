@@ -21,6 +21,9 @@ type Config struct {
 	// usernames; bridged header names link to t.me/<username> when mapped,
 	// otherwise to the wa.me private-chat link.
 	TGDMLinks map[string]string `yaml:"tg_dm_links"`
+	// TopicIcons sets an icon by WhatsApp chat type on every new topic.
+	// Enabled unless explicitly set to false.
+	TopicIcons *bool `yaml:"topic_icons"`
 
 	UseGithHubBinaries bool   `yaml:"use_github_binaries"`
 	Architecture       string `yaml:"architecture"`
